@@ -34,7 +34,7 @@ The live workbench ships a zero-dependency UMD lab module (`attiny-lab.js`, iden
 - **Fail-Closed `#tplab=` Codec:** hostile input rejects to defaults; out-of-range numerics clamp into bounds; full state restores across `Page.reload()`.
 - **In-Page Self-Tests:** 29 deterministic checks run live in the panel on mount.
 
-The automated verification suite runs **399 tests** (0 failures) across `test.js` and `batch6-hardening.test.mjs`: every shipped KiCad/Gerber/BOM/STL/firmware check plus the full lab contract (SHA-256 KATs and a 0..160 byte boundary sweep vs Node `crypto`, canonicalizer cycle/depth/key-order cases, all 102 register rows vs the firmware formula, power/runtime monotonicity, pin-map invariants, CSV escaping, digest parity, tamper rejection, hostile codec probes, and DOM wiring).
+The automated verification suite runs **399 tests** (0 failures) across `test.js`, `batch6-hardening.test.mjs`, and `static-integrity.test.mjs`: every shipped KiCad/Gerber/BOM/STL/firmware check plus the full lab contract (SHA-256 KATs and a 0..160 byte boundary sweep vs Node `crypto`, canonicalizer cycle/depth/key-order cases, all 102 register rows vs the firmware formula, power/runtime monotonicity, pin-map invariants, CSV escaping, digest parity, tamper rejection, hostile codec probes, and DOM wiring).
 
 ---
 
@@ -64,6 +64,7 @@ tinypulse-412/
 ├── app.js                               # Canvas Gerber/PCB Renderer + WebAudio TCA0 Synth Engine
 ├── attiny-lab.js                        # UMD Lab: TCA0 Registers, CR2032 Budget, SHA-256 Proof, #tplab= Codec
 ├── batch6-hardening.test.mjs            # Batch 6 CSV hardening regression
+├── static-integrity.test.mjs              # Static print and README-surface regression
 └── test.js                              # Automated Node.js Verification Suite (397 tests: KiCad, Gerbers, BOM, Lab)
 ```
 
@@ -95,7 +96,7 @@ All components are in stock at DigiKey and priced for **3 complete boards**:
 
 ```bash
 # Run the automated KiCad / Gerber / BOM / Register verification test suite
-node --test test.js
+node --test
 
 # Compile bare-metal ATtiny412 firmware (requires avr-gcc)
 make -C firmware all

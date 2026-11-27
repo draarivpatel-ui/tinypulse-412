@@ -38,4 +38,8 @@ test('static accessibility and print integrity', () => {
   assert.match(printCss, /max-height:\s*none !important/, 'print keeps scrollable content unclipped');
   assert.match(printCss, /overflow:\s*visible !important/, 'print makes clipped overflow visible');
 
+  const readme = read('README.md');
+  assert.match(readme, /test\.js`, `batch6-hardening\.test\.mjs`, and `static-integrity\.test\.mjs`/, 'README names every Node test file');
+  assert.match(readme, /node --test\n/, 'README test command runs the complete Node suite, not only test.js');
+  assert.match(readme, /static-integrity\.test\.mjs\s+# Static print/, 'README repository map lists the static regression file');
 });
