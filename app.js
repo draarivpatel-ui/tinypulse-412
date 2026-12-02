@@ -120,6 +120,12 @@ function computeTotalBudgetUsd(bomList = BOM_ITEMS) {
   return Number(total.toFixed(2));
 }
 
+function resolveOutputFrequencyHz(scaleNote, labOverride) {
+  if (labOverride && Number.isFinite(labOverride.hz) && labOverride.hz > 0) return labOverride.hz;
+  if (scaleNote && Number.isFinite(scaleNote.freqHz) && scaleNote.freqHz > 0) return scaleNote.freqHz;
+  return 0;
+}
+
 /* PORTA.OUT mask for the TDM LEDs, mirroring firmware/main.c exactly:
    D1 (PA6, bit 0x40) flashes only on the downbeat (g_beat_sub == 0);
    D2 (PA7, bit 0x80) gates on the off-beats (g_beat_sub & 1). */
@@ -349,7 +355,7 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
       `DIR=0xC8 OUT=0x${outMask.toString(16).toUpperCase().padStart(2, "0")}`;
 
     if (state.audioEnabled && state.osc) {
-      state.osc.frequency.setValueAtTime(note.freqHz, state.audioCtx.currentTime);
+      state.osc.frequency.setValueAtTime(resolveOutputFrequencyHz(note, state.labOverride), state.audioCtx.currentTime);
     }
   }
 
@@ -479,6 +485,7 @@ if (typeof module !== "undefined" && module.exports) {
     PCB_PADS,
     computeTca0FrequencyHz,
     computeTotalBudgetUsd,
+    resolveOutputFrequencyHz,
     computePortaOutMask
   };
 }

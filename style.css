@@ -284,6 +284,23 @@ body {
   box-shadow: 0 0 6px var(--ok);
 }
 
+.status-dot.bad {
+  background: #ef4444;
+  box-shadow: 0 0 6px #ef4444;
+}
+
+.fabrication-warning {
+  border: 1px solid #ef4444;
+  border-left-width: 4px;
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0.7rem 0.85rem;
+  margin-bottom: 0.85rem;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
 .oled-bezel {
   background: #05070a;
   border: 2px solid #263147;
@@ -649,6 +666,13 @@ body {
   height: 12px;
   border-radius: 3px;
 }
+
+.lab-swatch-0 { background: #f87171; }
+.lab-swatch-1 { background: #fb923c; }
+.lab-swatch-2 { background: #facc15; }
+.lab-swatch-3 { background: #4ade80; }
+.lab-swatch-4 { background: #38bdf8; }
+.lab-swatch-5 { background: #c084fc; }
 
 .lab-chart-wrap {
   overflow-x: auto;

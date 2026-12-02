@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'" />
   <title>TinyPulse-412 | ATtiny412 8-Pin Pocket Synth &amp; KiCad PCB Inspector</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="style.css" />
@@ -40,6 +41,10 @@
 
       <div class="fact-strip">ATtiny412-SSNR (SOIC-8, 20 MHz) | 1.47 sq in | $7.35 for 3 boards on OSH Park 2-Layer / After Dark | 6 mil min track/space</div>
 
+      <div class="fabrication-warning" role="warning">
+        <strong>Fabrication status: not fabrication-ready.</strong> A static copper audit found split power/ground islands and back-copper segments that begin at top-only SMD pads without vias. Do not upload either Gerber zip until the copper is rerouted and independently revalidated.
+      </div>
+
       <div class="layer-controls" role="group" aria-label="PCB Layer Toggles">
         <label class="layer-pill fcu"><input type="checkbox" data-layer="F.Cu" checked /> <span>F.Cu (Top Copper)</span></label>
         <label class="layer-pill bcu"><input type="checkbox" data-layer="B.Cu" checked /> <span>B.Cu (Back Copper)</span></label>
@@ -66,7 +71,7 @@
       </div>
 
       <div class="drc-strip">
-        <div class="drc-item"><span class="status-dot ok"></span> <strong>DRC Violations:</strong> 0 Errors, 0 Unrouted Nets</div>
+        <div class="drc-item"><span class="status-dot bad"></span> <strong>Copper Audit:</strong> split power/ground islands; not fabrication-ready</div>
         <div class="drc-item"><strong>Power Trace:</strong> 0.35 mm (13.8 mil)</div>
         <div class="drc-item"><strong>Signal Trace:</strong> 0.25 mm (9.8 mil)</div>
         <div class="drc-item"><strong>SOIC-8 Clip Keepout:</strong> 9.0 x 6.6 mm Clear Zone</div>

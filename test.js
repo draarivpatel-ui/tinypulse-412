@@ -10,6 +10,7 @@ const {
   PCB_TRACES,
   computeTca0FrequencyHz,
   computeTotalBudgetUsd,
+  resolveOutputFrequencyHz,
   computePortaOutMask
 } = require("./app.js");
 
@@ -929,6 +930,42 @@ test("mobile layout guard: minmax(0,1fr), min-width:0, overflow-x:auto wrappers"
 test("viewport meta is present for mobile audits", () => {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   assert.match(html, /<meta name="viewport"/);
+});
+
+test("static page declares a tight offline content security policy", () => {
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const csp = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i)?.[1] || "";
+  assert.notEqual(csp, "");
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /script-src 'self'/);
+  assert.match(csp, /connect-src 'none'/);
+  assert.match(csp, /object-src 'none'/);
+  assert.match(csp, /base-uri 'none'/);
+  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
+});
+
+test("fabrication warning in the page replaces the old zero-defect copper claim", () => {
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  assert.match(html, /Fabrication status: not fabrication-ready/);
+  assert.match(html, /split power\/ground islands/);
+  assert.match(html, /Do not upload either Gerber zip/);
+  assert.doesNotMatch(html, /0 Errors, 0 Unrouted Nets/);
+});
+
+test("lab-loaded exact rows control WebAudio frequency instead of the nearest scale note", () => {
+  const scaleNote = { freqHz: 440.14 };
+  assert.equal(resolveOutputFrequencyHz(scaleNote, { hz: 441.23 }), 441.23);
+  assert.equal(resolveOutputFrequencyHz(scaleNote, null), 440.14);
+  assert.equal(resolveOutputFrequencyHz(scaleNote, { hz: -1 }), 440.14);
+  assert.equal(resolveOutputFrequencyHz(null, null), 0);
+});
+
+test("share-hash writes are throttled and cannot throw through the lab UI", () => {
+  const lab = fs.readFileSync(path.join(ROOT, "attiny-lab.js"), "utf8");
+  assert.match(lab, /HASH_WRITE_INTERVAL_MS\s*=\s*500/);
+  assert.match(lab, /setTimeout\(function \(\) \{[\s\S]*writeHashNow\(\)/);
+  assert.match(lab, /try \{\s*history\.replaceState/);
+  assert.match(lab, /clearTimeout\(hashWriteTimer\)/);
 });
 
 test("11. Fabrication status warning prevents accidental upload of unrouted copper", () => {

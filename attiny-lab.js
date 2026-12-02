@@ -893,7 +893,7 @@
     var legend = c1.querySelector("#labSeriesLegend");
     legend.innerHTML = PRESCALERS.map(function (p, i) {
       return '<label class="lab-legend-item"><input type="checkbox" class="lab-series-toggle" data-presc="' + p + '" checked>'
-        + '<span class="lab-swatch" style="background:' + SERIES_COLORS[i] + '"></span>DIV' + p + '</label>';
+        + '<span class="lab-swatch lab-swatch-' + i + '"></span>DIV' + p + '</label>';
     }).join("");
 
     /* ---------- chart 2: power ---------- */
@@ -923,9 +923,35 @@
     rootEl.appendChild(exp);
 
     /* ---------- state plumbing ---------- */
-    function applyHash() {
-      if (typeof history !== "undefined" && history.replaceState) {
+    var hashWriteTimer = null;
+    var lastHashWriteAt = 0;
+    var HASH_WRITE_INTERVAL_MS = 500;
+    function writeHashNow() {
+      try {
         history.replaceState(null, "", "#" + encodeHash(state));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+    function applyHash() {
+      if (typeof history === "undefined" || !history.replaceState) return;
+      var elapsed = Date.now() - lastHashWriteAt;
+      if (elapsed >= HASH_WRITE_INTERVAL_MS) {
+        if (hashWriteTimer) {
+          clearTimeout(hashWriteTimer);
+          hashWriteTimer = null;
+        }
+        lastHashWriteAt = Date.now();
+        writeHashNow();
+        return;
+      }
+      if (!hashWriteTimer) {
+        hashWriteTimer = setTimeout(function () {
+          hashWriteTimer = null;
+          lastHashWriteAt = Date.now();
+          writeHashNow();
+        }, HASH_WRITE_INTERVAL_MS - elapsed);
       }
     }
 
