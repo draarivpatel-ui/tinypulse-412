@@ -1,0 +1,10 @@
+{
+  "name": "tinypulse-412",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive ATtiny412 pocket synth and KiCad PCB inspector with register, audio, power-budget and proof-export workbenches",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test"
+  }
+}
