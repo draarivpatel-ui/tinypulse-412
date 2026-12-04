@@ -134,6 +134,76 @@ function computePortaOutMask(beatStep) {
   return (step === 0 ? 0x40 : 0x00) | ((step & 1) ? 0x80 : 0x00);
 }
 
+/* Judge demo. Five edits, each made through the lab's own controls, then a restore step. Every
+   sentence is computed here from the same lab module the page renders from, so Node can check
+   each figure before a judge ever sees it. L is the ATTINY_LAB API. */
+const DEMO_STEP_MS = 6000;
+
+function buildDemoSteps(L) {
+  const base = L.clampState(L.DEFAULT_STATE);
+  const mA = (st) => L.modeCurrentMa(st.mode, st);
+  const hours = (ma) => {
+    const h = L.runtimeHours(ma);
+    return (h >= 10 ? h.toFixed(1) : h.toFixed(2)) + " h";
+  };
+  /* The lab state after each edit, chained exactly as the page applies them. */
+  const presc = L.clampState(Object.assign({}, base, { presc: 1 }));
+  const synth = L.clampState(Object.assign({}, presc, { mode: L.MODES.findIndex((m) => m.id === "synth") }));
+  const bright = L.clampState(Object.assign({}, synth, { oled: 100 }));
+  const held = L.clampState(Object.assign({}, bright, { held: 2 }));
+  const note = L.NOTES[base.note];
+  const divBase = L.cmp0For(note.idealHz, base.presc);
+  const div1 = L.cmp0For(note.idealHz, 1);
+  const cents = (r) => (r.centsErr >= 0 ? "+" : "") + r.centsErr.toFixed(2) + " cents";
+  const pull = 2 * L.pullupMa();
+  const digest = L.digestForState(held).sha256;
+  const tamper = L.tamperDemo(held).tampered;
+  return [
+    {
+      id: "prescaler",
+      title: "Pitch: a slower timer clock buys resolution",
+      patch: { presc: presc.presc },
+      text: note.name + " at DIV" + base.presc + " loads CMP0 " + divBase.cmp0 + " and outputs " + divBase.quantHz.toFixed(2)
+        + " Hz (" + cents(divBase) + "). At DIV1 the same note loads CMP0 " + div1.cmp0 + " and outputs " + div1.quantHz.toFixed(2)
+        + " Hz (" + cents(div1) + "): " + (divBase.absCents / div1.absCents).toFixed(1) + "x closer to the ideal."
+    },
+    {
+      id: "power",
+      title: "Power: metronome versus continuous synth",
+      patch: { mode: synth.mode },
+      text: "The metronome at " + base.bpm + " BPM averages " + mA(base).toFixed(3) + " mA and runs " + hours(mA(base))
+        + " on a CR2032. Continuous synth with the OLED at " + base.oled + "% draws " + mA(synth).toFixed(3) + " mA and runs " + hours(mA(synth)) + "."
+    },
+    {
+      id: "oled",
+      title: "OLED: brightness is the real load",
+      patch: { oled: bright.oled },
+      text: "At 100% the OLED alone draws " + L.oledMa(100).toFixed(1) + " mA of the " + mA(bright).toFixed(3)
+        + " mA total. Runtime falls from " + hours(mA(synth)) + " to " + hours(mA(bright)) + "."
+    },
+    {
+      id: "tdm",
+      title: "TDM: sharing two pins costs almost nothing",
+      patch: { held: held.held },
+      text: "Holding both buttons adds " + pull.toFixed(3) + " mA of pull-up current, " + (pull / mA(bright) * 100).toFixed(1)
+        + "% of the load. Runtime drops from " + hours(mA(bright)) + " to " + hours(mA(held)) + "."
+    },
+    {
+      id: "digest",
+      title: "Proof: a SHA-256 for this exact state",
+      tamper: true,
+      text: "This state digests to " + digest.slice(0, 16) + " (first 16 of 64 hex digits). The tamper demo moves BPM by one and the digest starts "
+        + tamper.slice(0, 16) + " instead, so an edited proof fails verification."
+    },
+    {
+      id: "restore",
+      title: "Done: your settings restored",
+      restore: true,
+      text: "Every figure above was computed live by this page as it made each change. Your lab settings and synth note are back exactly as they were."
+    }
+  ];
+}
+
 if (typeof window !== "undefined" && typeof document !== "undefined") {
   const state = {
     theme: "afterdark",
@@ -454,10 +524,11 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
   /* ATtiny412 Lab panel (attiny-lab.js UMD module; page degrades gracefully
      when the script is absent). Mounted after the initial render so a
      #tplab= hash-restored state wins over the default readout. */
+  let labHandle = null;
   if (typeof ATTINY_LAB !== "undefined" && typeof ATTINY_LAB.mount === "function") {
     const labRoot = document.getElementById("labRoot");
     if (labRoot) {
-      ATTINY_LAB.mount(labRoot, {
+      labHandle = ATTINY_LAB.mount(labRoot, {
         onNoteLoad(noteName, row) {
           const idx = SCALE_NOTES.findIndex(n => n.name === noteName);
           if (idx >= 0) {
@@ -472,7 +543,145 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
           renderOledAndRegisters();
         }
       });
+      document.documentElement.dataset.labReady = "true";
     }
+  }
+
+  /* ---------- judge demo runner ---------- */
+  const smooth = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  let demoRun = null;
+  let demoTimer = null;
+
+  /* Move the lab to `target` the way a person would: the controls fire their own events, so
+     every number on screen is produced by the lab's real handlers. */
+  function driveLab(target) {
+    const lab = document.getElementById("labRoot");
+    const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
+    const row = lab.querySelector(`#labCmpTbody tr[data-note="${target.note}"][data-presc="${target.presc}"]`);
+    if (row) row.click();
+    const mode = lab.querySelector(`.lab-chip[data-mode-idx="${target.mode}"]`);
+    if (mode) mode.click();
+    const sliders = { bpm: "#labBpm", oled: "#labOled", led: "#labLed", tdm: "#labTdm" };
+    for (const key of Object.keys(sliders)) {
+      const el = lab.querySelector(sliders[key]);
+      if (el && el.value !== String(target[key])) {
+        el.value = String(target[key]);
+        fire(el, "input");
+      }
+    }
+    const heldSel = lab.querySelector("#labHeld");
+    if (heldSel && heldSel.value !== String(target.held)) {
+      heldSel.value = String(target.held);
+      fire(heldSel, "change");
+    }
+  }
+
+  function flash(el) {
+    if (!el) return;
+    el.classList.remove("demo-flash");
+    void el.offsetWidth;
+    el.classList.add("demo-flash");
+    setTimeout(() => el.classList.remove("demo-flash"), 2600);
+  }
+
+  function appendDemoLine(step, n, total) {
+    const log = document.getElementById("demoLog");
+    for (const li of log.children) li.classList.remove("is-now");
+    const li = document.createElement("li");
+    const num = document.createElement("span");
+    num.className = "demo-num";
+    num.setAttribute("aria-hidden", "true");
+    num.textContent = String(n);
+    const body = document.createElement("div");
+    const name = document.createElement("p");
+    name.className = "demo-name";
+    name.textContent = step.title;
+    const text = document.createElement("p");
+    text.className = "demo-text";
+    text.textContent = step.text;
+    body.append(name, text);
+    li.append(num, body);
+    li.classList.add("is-now");
+    log.append(li);
+    document.getElementById("demoCount").textContent = `Step ${n} of ${total}`;
+    const card = document.getElementById("demoCard");
+    if (card.classList.contains("is-running")) li.scrollIntoView({ block: "nearest", behavior: "auto" });
+  }
+
+  function endDemo() {
+    const card = document.getElementById("demoCard");
+    card.classList.remove("is-running");
+    document.getElementById("demoBtn").textContent = "Run 30s Judge Demo";
+    document.documentElement.dataset.demo = "done";
+    window.scrollTo({ top: 0, behavior: smooth });
+  }
+
+  function demoTick() {
+    const run = demoRun;
+    if (!run) return;
+    run.index += 1;
+    const step = run.steps[run.index];
+    const lab = document.getElementById("labRoot");
+    if (step.restore) {
+      driveLab(run.savedLab);
+      state.noteIdx = run.savedSim.noteIdx;
+      state.labOverride = run.savedSim.labOverride;
+      renderOledAndRegisters();
+    } else if (step.patch) {
+      driveLab(Object.assign({}, labHandle.getState(), step.patch));
+    } else if (step.tamper) {
+      lab.querySelector("#labTamperBtn").click();
+    }
+    appendDemoLine(step, run.index + 1, run.steps.length);
+    for (const id of ["#labRegCmp0", "#labRegCents", "#labCurMa", "#labRunH", "#labDigest"]) flash(lab.querySelector(id));
+    if (run.index + 1 < run.steps.length) demoTimer = setTimeout(demoTick, DEMO_STEP_MS);
+    else {
+      demoRun = null;
+      endDemo();
+    }
+  }
+
+  function startDemo() {
+    if (!labHandle) return;
+    const L = ATTINY_LAB;
+    clearTimeout(demoTimer);
+    demoRun = {
+      steps: buildDemoSteps(L),
+      index: -1,
+      savedLab: labHandle.getState(),
+      savedSim: { noteIdx: state.noteIdx, labOverride: state.labOverride && Object.assign({}, state.labOverride) }
+    };
+    const card = document.getElementById("demoCard");
+    card.hidden = false;
+    card.classList.add("is-running");
+    document.getElementById("demoLog").replaceChildren();
+    document.getElementById("demoBtn").textContent = "Stop demo";
+    document.documentElement.dataset.demo = "running";
+    driveLab(L.clampState(L.DEFAULT_STATE));
+    document.getElementById("labCard").scrollIntoView({ behavior: smooth, block: "start" });
+    demoTick();
+  }
+
+  /* Ends a run early and puts the visitor's own settings back. */
+  function stopDemo() {
+    const run = demoRun;
+    if (!run) return;
+    clearTimeout(demoTimer);
+    demoRun = null;
+    driveLab(run.savedLab);
+    state.noteIdx = run.savedSim.noteIdx;
+    state.labOverride = run.savedSim.labOverride;
+    renderOledAndRegisters();
+    appendDemoLine({ title: "Demo stopped", text: "Your lab settings and synth note are back exactly as they were." }, run.index + 2, run.steps.length);
+    endDemo();
+  }
+
+  const demoBtn = document.getElementById("demoBtn");
+  if (demoBtn && labHandle) {
+    demoBtn.addEventListener("click", () => { if (demoRun) stopDemo(); else startDemo(); });
+  } else if (demoBtn) {
+    /* No lab module, no demo: never offer a button that cannot compute anything. */
+    demoBtn.hidden = true;
   }
 }
 
@@ -486,6 +695,8 @@ if (typeof module !== "undefined" && module.exports) {
     computeTca0FrequencyHz,
     computeTotalBudgetUsd,
     resolveOutputFrequencyHz,
-    computePortaOutMask
+    computePortaOutMask,
+    DEMO_STEP_MS,
+    buildDemoSteps
   };
 }

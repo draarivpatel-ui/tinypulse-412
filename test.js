@@ -974,3 +974,104 @@ test("11. Fabrication status warning prevents accidental upload of unrouted copp
   assert.match(readme, /split power\/ground islands/);
   assert.match(readme, /Do not upload either Gerber zip/);
 });
+
+/* ==================== Judge demo (app.js buildDemoSteps) ==================== */
+
+const { DEMO_STEP_MS, buildDemoSteps } = require("./app.js");
+const DEMO = buildDemoSteps(L);
+
+test("judge demo runs five edits and a restore in exactly 30 seconds", () => {
+  assert.equal(DEMO.length, 6);
+  assert.equal(DEMO_STEP_MS, 6000);
+  assert.equal((DEMO.length - 1) * DEMO_STEP_MS, 30000);
+  assert.deepEqual(DEMO.map(s => s.id), ["prescaler", "power", "oled", "tdm", "digest", "restore"]);
+  assert.equal(DEMO[5].restore, true);
+  assert.equal(DEMO[5].patch, undefined);
+  assert.equal(DEMO[4].tamper, true);
+});
+
+test("judge demo chains its patches into valid lab states", () => {
+  let st = L.clampState(L.DEFAULT_STATE);
+  for (const step of DEMO) {
+    if (step.patch) {
+      st = L.clampState(Object.assign({}, st, step.patch));
+      assert.deepEqual(L.decodeHash("#" + L.encodeHash(st)).state, st);
+    }
+  }
+  assert.deepEqual(st, L.clampState(Object.assign({}, L.DEFAULT_STATE, { presc: 1, mode: 2, oled: 100, held: 2 })));
+});
+
+test("judge demo prescaler line matches cmp0For at the default prescaler and at DIV1", () => {
+  const base = L.clampState(L.DEFAULT_STATE);
+  const note = L.NOTES[base.note];
+  const a = L.cmp0For(note.idealHz, base.presc);
+  const b = L.cmp0For(note.idealHz, 1);
+  const text = DEMO[0].text;
+  for (const part of [`${note.name} at DIV${base.presc}`, `CMP0 ${a.cmp0}`, `${a.quantHz.toFixed(2)} Hz`, `CMP0 ${b.cmp0}`, `${b.quantHz.toFixed(2)} Hz`]) {
+    assert.ok(text.includes(part), `${part} missing from: ${text}`);
+  }
+  assert.ok(b.absCents < a.absCents);
+  assert.equal(DEMO[0].patch.presc, 1);
+});
+
+test("judge demo power line carries the engine currents and runtimes", () => {
+  const base = L.clampState(L.DEFAULT_STATE);
+  const synth = L.clampState(Object.assign({}, base, DEMO[1].patch));
+  const met = L.modeCurrentMa(base.mode, base);
+  const syn = L.modeCurrentMa(synth.mode, synth);
+  const text = DEMO[1].text;
+  assert.ok(text.includes(`${met.toFixed(3)} mA`) && text.includes(`${L.runtimeHours(met).toFixed(1)} h`), text);
+  assert.ok(text.includes(`${syn.toFixed(3)} mA`) && text.includes(`${L.runtimeHours(syn).toFixed(1)} h`), text);
+  assert.ok(L.runtimeHours(syn) < L.runtimeHours(met));
+  assert.equal(L.MODES[synth.mode].id, "synth");
+});
+
+test("judge demo OLED line isolates the display load", () => {
+  const bright = L.clampState(Object.assign({}, L.DEFAULT_STATE, DEMO[1].patch, DEMO[2].patch));
+  const total = L.modeCurrentMa(bright.mode, bright);
+  assert.ok(DEMO[2].text.includes(`${L.oledMa(100).toFixed(1)} mA of the ${total.toFixed(3)} mA total`), DEMO[2].text);
+  assert.equal(DEMO[2].patch.oled, 100);
+});
+
+test("judge demo TDM line shows pin sharing costs under one percent of the load", () => {
+  const bright = L.clampState(Object.assign({}, L.DEFAULT_STATE, DEMO[1].patch, DEMO[2].patch));
+  const held = L.clampState(Object.assign({}, bright, DEMO[3].patch));
+  const load = L.modeCurrentMa(bright.mode, bright);
+  const pull = 2 * L.pullupMa();
+  assert.ok(DEMO[3].text.includes(`${pull.toFixed(3)} mA`), DEMO[3].text);
+  assert.ok(pull / load < 0.01);
+  assert.ok(L.runtimeHours(L.modeCurrentMa(held.mode, held)) < L.runtimeHours(load));
+});
+
+test("judge demo digest line quotes the real digest and the tampered one", () => {
+  const st = L.clampState(Object.assign({}, L.DEFAULT_STATE, { presc: 1, mode: 2, oled: 100, held: 2 }));
+  const real = L.digestForState(st).sha256;
+  const tampered = L.tamperDemo(st).tampered;
+  assert.notEqual(real, tampered);
+  assert.ok(DEMO[4].text.includes(real.slice(0, 16)) && DEMO[4].text.includes(tampered.slice(0, 16)), DEMO[4].text);
+  assert.equal(L.verifyDigest(st).ok, true);
+});
+
+test("judge demo restore step makes no edit and every line is filled in", () => {
+  assert.equal(DEMO[5].restore, true);
+  for (const step of DEMO) {
+    assert.ok(step.title.length > 0);
+    assert.ok(!/undefined|NaN|Infinity|\{/.test(step.text), `${step.id}: ${step.text}`);
+  }
+});
+
+test("index.html offers a type=button demo control for an aria-live=polite proof card", () => {
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  assert.match(html, /<button type="button" id="demoBtn"[^>]*aria-controls="demoCard">Run 30s Judge Demo<\/button>/);
+  assert.match(html, /<section class="container demo-card" id="demoCard" aria-live="polite"[^>]*hidden/);
+  assert.match(html, /<h2 class="hero-problem" id="heroProblem">An 8-pin ATtiny412/);
+});
+
+test("app.js drives the lab through its own controls and restores the saved state", () => {
+  const app = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
+  assert.match(app, /#labCmpTbody tr\[data-note=/);
+  assert.match(app, /\.lab-chip\[data-mode-idx=/);
+  assert.match(app, /labTamperBtn/);
+  assert.match(app, /savedLab: labHandle\.getState\(\)/);
+  assert.match(app, /aria-live|demoLog/);
+});

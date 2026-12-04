@@ -8,7 +8,12 @@
   <meta property="og:description" content="Inspect the 2-layer KiCad board, drive the ATtiny412 simulator, tune TCA0 registers, calculate CR2032 runtime, and export digest-stamped proof briefs." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://aariv.xyz/tinypulse-412/" />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:image" content="https://aariv.xyz/tinypulse-412/docs/og-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="TinyPulse-412 above the fold: the problem statement, the Run 30s Judge Demo button and the live PCB and ATtiny412 simulator panels." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://aariv.xyz/tinypulse-412/docs/og-preview.png" />
   <meta name="twitter:title" content="TinyPulse-412 | ATtiny412 Pocket Synth and PCB Inspector" />
   <meta name="twitter:description" content="Interactive KiCad PCB inspection plus ATtiny412 register, audio, power, and digest-proof workbenches in one static page." />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'" />
@@ -29,6 +34,20 @@
       </div>
     </div>
   </header>
+
+  <section class="container hero" aria-labelledby="heroProblem">
+    <h2 class="hero-problem" id="heroProblem">An 8-pin ATtiny412 has too few pins for two buttons, two LEDs, an OLED, a piezo and a programming header, so a pocket synth usually needs a larger chip; TinyPulse-412 shows in your browser that time-multiplexing two pins costs almost no power.</h2>
+    <div class="hero-action">
+      <button type="button" id="demoBtn" class="btn btn-accent demo-btn" aria-controls="demoCard">Run 30s Judge Demo</button>
+      <p class="hero-hint">One click, 30 seconds, five live edits. Your own lab settings are restored at the end.</p>
+    </div>
+  </section>
+
+  <section class="container demo-card" id="demoCard" aria-live="polite" aria-labelledby="demoTitle" hidden>
+    <h2 class="demo-title" id="demoTitle">Live proof</h2>
+    <p class="demo-count" id="demoCount" aria-hidden="true"></p>
+    <ol class="demo-log" id="demoLog"></ol>
+  </section>
 
   <main class="container main-grid">
     <!-- Left Column: Interactive KiCad 2-Layer PCB Viewer -->

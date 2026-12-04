@@ -35,7 +35,30 @@ The live workbench ships a zero-dependency UMD lab module (`attiny-lab.js`, iden
 - **Fail-Closed `#tplab=` Codec:** hostile input rejects to defaults; out-of-range numerics clamp into bounds; full state restores across `Page.reload()`.
 - **In-Page Self-Tests:** 29 deterministic checks run live in the panel on mount.
 
-The automated verification suite runs **403 tests** (0 failures) across `test.js`, `batch6-hardening.test.mjs`, and `static-integrity.test.mjs`: every shipped KiCad/Gerber/BOM/STL/firmware check plus the full lab contract (SHA-256 KATs and a 0..160 byte boundary sweep vs Node `crypto`, canonicalizer cycle/depth/key-order cases, all 102 register rows vs the firmware formula, power/runtime monotonicity, pin-map invariants, CSV escaping, digest parity, tamper rejection, hostile codec probes, and DOM wiring).
+The automated verification suite runs **413 tests** (0 failures) across `test.js`, `batch6-hardening.test.mjs`, and `static-integrity.test.mjs`: every shipped KiCad/Gerber/BOM/STL/firmware check plus the full lab contract (SHA-256 KATs and a 0..160 byte boundary sweep vs Node `crypto`, canonicalizer cycle/depth/key-order cases, all 102 register rows vs the firmware formula, power/runtime monotonicity, pin-map invariants, CSV escaping, digest parity, tamper rejection, hostile codec probes, DOM wiring, and the judge demo figures).
+
+---
+
+## Run 30s Judge Demo
+
+**The problem it solves:** an 8-pin ATtiny412 has too few pins for two buttons, two LEDs, an OLED, a piezo and a programming header, so a pocket synth usually needs a larger chip. That sentence sits above the fold on the page, next to a **Run 30s Judge Demo** button.
+
+![TinyPulse-412 above the fold: the problem statement, the Run 30s Judge Demo button, the PCB inspector and the ATtiny412 simulator](docs/og-preview.png)
+
+Press the button once. The page scrolls to the lab and makes five edits through the lab's own controls (the comparator row, the CLKSEL and mode chips, the OLED slider, the buttons-held select, the tamper button), one every six seconds. Each result is printed into a **Live proof** card (`aria-live="polite"`) that stays pinned to the bottom of the screen while the demo runs and docks under the problem statement when it finishes. Nothing is prerecorded: every sentence is computed by the same `attiny-lab.js` functions that render the registers, and the readouts it quotes flash on screen.
+
+| Step | Edit | What it shows |
+| --- | --- | --- |
+| 1 | A4 from `DIV16` to `DIV1` | `CMP0` 354 becomes 5681 and the pitch error shrinks about tenfold. |
+| 2 | Metronome to Continuous Synth | Average current and CR2032 runtime for both modes. |
+| 3 | OLED from 55% to 100% | The display is the dominant load, and runtime falls with brightness. |
+| 4 | Buttons held from 0 to 2 | Sharing two pins through TDM adds under 1% to the load. |
+| 5 | 1-Unit Tamper Demo | The SHA-256 of the exact state, and how one changed unit breaks it. |
+| 6 | Restore | Your lab settings, share hash and synth note come back as they were. |
+
+Press the button again to stop early; the restore still runs.
+
+![The judge demo driving the lab on its OLED step, with the proof card pinned in view](docs/screenshot-demo.png)
 
 ---
 
@@ -59,6 +82,9 @@ tinypulse-412/
 │   └── enclosure.stl                    # 3D-Printable Watertight Mesh (42.8 x 29.8 x 8.5 mm)
 ├── scripts/
 │   └── generate_hardware.py             # Reproducible KiCad / Gerber / STL build script
+├── tools/
+│   └── shots.mjs                        # Headless-Chrome capture of docs/ screenshots and the 1200x630 preview card
+├── docs/                                # Real screenshots and og-preview.png used by the README and social meta tags
 ├── JOURNAL.md                           # 9.5-Hour Chronological Engineering Journal (6 Sessions)
 ├── index.html                           # Interactive Web PCB Layer Viewer & ATtiny412 Register Simulator
 ├── style.css                            # Dark Engineering Workbench UI Styles
@@ -66,7 +92,7 @@ tinypulse-412/
 ├── attiny-lab.js                        # UMD Lab: TCA0 Registers, CR2032 Budget, SHA-256 Proof, #tplab= Codec
 ├── batch6-hardening.test.mjs            # Batch 6 CSV hardening regression
 ├── static-integrity.test.mjs              # Static print and README-surface regression
-└── test.js                              # Automated Node.js Verification Suite (401 tests: KiCad, Gerbers, BOM, Lab)
+└── test.js                              # Automated Node.js Verification Suite (411 tests: KiCad, Gerbers, BOM, Lab, judge demo)
 ```
 
 ---
@@ -98,6 +124,9 @@ All components are in stock at DigiKey and priced for **3 complete boards**:
 ```bash
 # Run the automated KiCad / Gerber / BOM / Register verification test suite
 node --test
+
+# Re-capture the screenshots and the 1200x630 social preview card in docs/ (needs Google Chrome)
+node tools/shots.mjs
 
 # Compile bare-metal ATtiny412 firmware (requires avr-gcc)
 make -C firmware all

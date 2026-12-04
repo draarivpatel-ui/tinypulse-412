@@ -11,6 +11,8 @@ TinyPulse-412 is a pocket chiptune synth and precision metronome built around th
 
 ## 60-second judge demo script
 
+0. **One click, 0 to 30 seconds:** Open the live demo and press **Run 30s Judge Demo** above the fold. The page drives the lab through five edits (prescaler, mode, OLED brightness, buttons held, tamper check) and prints each engine result into the **Live proof** card, then restores the settings. The steps below explain the same panels by hand.
+
 1. **0 to 8 seconds:** Open the live demo. Point out the fabrication-status warning first: the project honestly says the copper is **not fabrication-ready** because split power/ground islands must be rerouted before the Gerber zips are uploaded.
 2. **8 to 18 seconds:** In the **Interactive 2-Layer PCB Layout Inspector**, change **Solder Mask Finish**, toggle **F.Cu (Top Copper)** or **B.Cu (Back Copper)**, and click net buttons such as **VDD (+3V)**, **GND**, and **PA3 / PWM** to highlight the canvas traces.
 3. **18 to 30 seconds:** In the **Live ATtiny412 Register & Audio Simulator**, click **Enable WebAudio Synth**, then press **Press SW1 (PA6): Step Pitch Note** and **Press SW2 (PA7): Cycle BPM Tempo**. Point to the OLED canvas, D1 and D2 indicators, `TCA0.SINGLE.CMP0`, and `PORTA.DIR / OUT` changing with the simulated hardware.
@@ -64,3 +66,5 @@ node --test
 ```
 
 Node 22 is used in CI. The firmware build command is `make -C firmware all` when `avr-gcc` is installed, but it is separate from the Node verification suite.
+
+`node tools/shots.mjs` (optional, needs Google Chrome) replays the judge demo in headless Chrome, checks the proof lines against the lab module, and re-captures the screenshots in `docs/`.
