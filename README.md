@@ -1,6 +1,7 @@
 # TinyPulse-412: ATtiny412 8-Pin Pocket Chiptune Synth & Precision Metronome
 
 **Live Interactive PCB Layout & ATtiny412 Hardware Simulator:** [https://aariv.xyz/tinypulse-412/](https://aariv.xyz/tinypulse-412/)  
+**Devpost submission guide:** [DEVPOST_SUBMISSION.md](DEVPOST_SUBMISSION.md)<br>
 **MCU:** Microchip `ATtiny412-SSNR` (SOIC-8, 20 MHz, 4 KB Flash, 256 B SRAM, Single-Wire UPDI)  
 **Board Size:** `38.0 mm x 25.0 mm` (`1.50 in x 0.98 in` = `1.47 sq in`)  
 **Total Cost (3 Complete Boards):** `$28.95` USD (`$7.35` OSH Park 2-Layer / After Dark PCB + `$21.60` DigiKey Components, under the `$35.00` Hack Club 8-Pin Grant limit)
@@ -92,7 +93,7 @@ All components are in stock at DigiKey and priced for **3 complete boards**:
 
 ---
 
-## Building Firmware & Running Hardware Verification Tests
+## Quick Start and Verification
 
 ```bash
 # Run the automated KiCad / Gerber / BOM / Register verification test suite
